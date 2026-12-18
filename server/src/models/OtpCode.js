@@ -28,6 +28,8 @@ const otpCodeSchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
-});
+}, { timestamps: true });
+
+otpCodeSchema.index({ userId: 1, createdAt: -1 });
 
 module.exports = mongoose.models.OtpCode || mongoose.model('OtpCode', otpCodeSchema);

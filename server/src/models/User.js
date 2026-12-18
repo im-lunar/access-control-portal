@@ -32,6 +32,6 @@ const userSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Group',
   }],
-});
+}, { timestamps: true });
 
 module.exports = mongoose.models.User || mongoose.model('User', userSchema);

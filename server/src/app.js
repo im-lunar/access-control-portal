@@ -5,6 +5,7 @@ const helmet = require('helmet');
 const errorHandler = require('./middleware/errorHandler');
 const AppError = require('./utils/AppError');
 const env = require('./config/env');
+const routes = require('./routes');
 
 const app = express();
 
@@ -19,6 +20,8 @@ app.get('/health', (req, res) => {
     message: 'Access Control Portal API is running',
   });
 });
+
+app.use(routes);
 
 // Handle unknown routes
 app.use((req, res, next) => {

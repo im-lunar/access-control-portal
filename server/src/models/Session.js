@@ -27,7 +27,7 @@ const sessionSchema = new mongoose.Schema({
     type: String,
     default: null,
   },
-});
+}, { timestamps: true });
 
 // Index specified in the project plan
 sessionSchema.index({ userId: 1 });
