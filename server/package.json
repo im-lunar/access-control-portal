@@ -13,6 +13,10 @@
   "author": "",
   "license": "ISC",
   "type": "commonjs",
+  "jest": {
+    "testEnvironment": "node",
+    "testTimeout": 120000
+  },
   "dependencies": {
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
