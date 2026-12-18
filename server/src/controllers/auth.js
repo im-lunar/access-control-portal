@@ -23,7 +23,7 @@ async function verifyCode(req, res, next) {
 
 async function logout(req, res, next) {
   try {
-    await authService.logout(req.session._id);
+    await authService.logout(req.session._id, req.user._id);
     res.status(200).json({ message: 'Signed out' });
   } catch (err) {
     next(err);

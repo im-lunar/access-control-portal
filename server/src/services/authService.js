@@ -6,6 +6,7 @@ const OtpCode = require('../models/OtpCode');
 const Session = require('../models/Session');
 const AppError = require('../utils/AppError');
 const { hmacOtp, verifyHmacOtp } = require('../utils/hash');
+const auditService = require('./auditService');
 const env = require('../config/env');
 
 const OTP_EXPIRY_MS = 10 * 60 * 1000;
@@ -72,6 +73,13 @@ async function verifyCode(email, code, meta = {}) {
   const user = await User.findOne({ email: normalizedEmail });
 
   if (!user || user.status !== 'active') {
+    await auditService.append({
+      actorId: user ? user._id : null,
+      action: 'auth.login_failed',
+      targetType: 'user',
+      targetId: user ? user._id : null,
+      details: { email: normalizedEmail, reason: 'missing_or_disabled_user' },
+    });
     throw new AppError(401, 'Invalid email or code');
   }
 
@@ -81,14 +89,35 @@ async function verifyCode(email, code, meta = {}) {
   }).sort({ createdAt: -1 });
 
   if (!otp) {
+    await auditService.append({
+      actorId: user._id,
+      action: 'auth.login_failed',
+      targetType: 'user',
+      targetId: user._id,
+      details: { email: normalizedEmail, reason: 'no_active_otp' },
+    });
     throw new AppError(401, 'Invalid or expired code');
   }
 
   if (otp.expiresAt <= new Date()) {
+    await auditService.append({
+      actorId: user._id,
+      action: 'auth.login_failed',
+      targetType: 'user',
+      targetId: user._id,
+      details: { email: normalizedEmail, reason: 'expired_otp' },
+    });
     throw new AppError(401, 'Code has expired');
   }
 
   if (otp.attempts >= MAX_OTP_ATTEMPTS) {
+    await auditService.append({
+      actorId: user._id,
+      action: 'auth.login_failed',
+      targetType: 'user',
+      targetId: user._id,
+      details: { email: normalizedEmail, reason: 'max_attempts_reached' },
+    });
     throw new AppError(429, 'Too many failed attempts. Please request a new code');
   }
 
@@ -96,6 +125,13 @@ async function verifyCode(email, code, meta = {}) {
   if (!isMatch) {
     otp.attempts += 1;
     await otp.save();
+    await auditService.append({
+      actorId: user._id,
+      action: 'auth.login_failed',
+      targetType: 'user',
+      targetId: user._id,
+      details: { email: normalizedEmail, reason: 'wrong_code', attempts: otp.attempts },
+    });
     throw new AppError(401, 'Invalid or expired code');
   }
 
@@ -108,6 +144,14 @@ async function verifyCode(email, code, meta = {}) {
     expiresAt,
     userAgent: meta.userAgent || null,
     ip: meta.ip || null,
+  });
+
+  await auditService.append({
+    actorId: user._id,
+    action: 'auth.login_success',
+    targetType: 'session',
+    targetId: session._id,
+    details: { email: user.email },
   });
 
   const token = jwt.sign(
@@ -128,9 +172,16 @@ async function verifyCode(email, code, meta = {}) {
 /**
  * Revoke the current session immediately.
  */
-async function logout(sessionId) {
+async function logout(sessionId, actorId = null) {
   await Session.findByIdAndUpdate(sessionId, {
     revokedAt: new Date(),
+  });
+
+  await auditService.append({
+    actorId,
+    action: 'auth.logout',
+    targetType: 'session',
+    targetId: sessionId,
   });
 }
 
